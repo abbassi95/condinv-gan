@@ -532,3 +532,7 @@ are in `outputs/test_eval.json`, and the `hsv` simulator on the same images in
 `outputs/test_eval_hsv.json`. At the same checkpoints the object MAE on the test split is 1.1 to 1.4
 grey levels higher than on the validation images for the baseline and 0.6 to 0.7 higher for L2; the
 edge MAE differs by about 1 in either direction.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The 3D Shapes images are under Apache-2.0 (Burgess and Kim, 2018).
