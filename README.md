@@ -7,7 +7,7 @@ of the intact plate only, and the requested colour plays the part of the damage 
 which is not possible for damage in KE-GAN.
 
 <p align="center">
-  <img src="docs/assets/hue_sweep.gif" width="760" alt="Generated and real images for each requested hue">
+  <img src="docs/assets/demo.gif" width="860" alt="A red test image recoloured by the trained generator to each requested hue">
 </p>
 
 ## Relation to KE-GAN
@@ -94,6 +94,12 @@ recolour images.
 
 <p align="center">
   <img src="docs/assets/results.png" width="820" alt="Test-split results per seed">
+</p>
+
+Four test images at every requested hue: source, baseline, L2 and the real image of that hue.
+
+<p align="center">
+  <img src="docs/assets/hue_sweep.gif" width="760" alt="Generated and real images for each requested hue">
 </p>
 
 Training both models for longer makes them worse after about 4k iterations: the object's 1 px
