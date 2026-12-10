@@ -64,7 +64,8 @@ class Config:
     grl_warmup: int = 2000  # iterations of the DANN ramp from 0 to grl_lambda
     seed: int = 0
     eval_every: int = 1000
-    ckpt_every: int = 0  # also keep a snapshot ckpt_<iter>.pt (G, G_ema, D) every this many iterations (0: off)
+    ckpt_every: int = 0  # also keep a snapshot ckpt_<iter>.pt (G, G_ema, D) every this many iterations (0: off);
+    # 600 iterations are one epoch of the 38400 training sources at batch 64
     monitor_from: int = 5000  # health checks count from here; earlier they are printed only
     stop_after_fails: int = 3  # stop after this many failing evaluations in a row (0: never stop)
     # Checkpoint selection without target images: best.pt is the evaluation with the lowest val_cond_loss
@@ -534,6 +535,11 @@ def train(cfg: Config) -> Path:
         with torch.no_grad():
             for p_ema, p in zip(G_ema.parameters(), G.parameters()):
                 p_ema.lerp_(p, 1 - cfg.ema)
+        if cfg.ckpt_every and it % cfg.ckpt_every == 0:  # independent of eval_every
+            snap = {"G": G.state_dict(), "G_ema": G_ema.state_dict(), "iter": it}
+            if D is not None:
+                snap["D"] = D.state_dict()
+            torch.save(snap, run_dir / f"ckpt_{it}.pt")
         if it % cfg.eval_every == 0 or it == cfg.iters:
             rec = {"iter": it, "sec": round(time.time() - t0, 1), **logs, **validate(G_ema, val, hue_table),
                    **validate_targets(G_ema, val, val_targets, target_hues, hue_table)}
@@ -557,9 +563,6 @@ def train(cfg: Config) -> Path:
             if D is not None:
                 ck.update(D=D.state_dict(), opt_d=opt_d.state_dict())
             torch.save(ck, ckpt_path)
-            if cfg.ckpt_every and it % cfg.ckpt_every == 0:
-                snap = {k: ck[k] for k in ("G", "G_ema", "D") if k in ck}
-                torch.save({**snap, "iter": it}, run_dir / f"ckpt_{it}.pt")
             if new_best:
                 snap = {k: ck[k] for k in ("G", "G_ema", "D") if k in ck}
                 torch.save({**snap, "iter": it, "val_cond_loss": sel["best"], "config": asdict(cfg)},

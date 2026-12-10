@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 430" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#191919">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#666666"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #666666; stroke-width: 1.5; }
+      .g { fill: #e8f1fc; stroke: #257de0; stroke-width: 1.5; }
+      .d { fill: #fdeee6; stroke: #f47230; stroke-width: 1.5; }
+      .m { fill: #f2f2f2; stroke: #666666; stroke-width: 1.5; stroke-dasharray: 5 3; }
+      .ln { stroke: #666666; stroke-width: 1.5; fill: none; marker-end: url(#a); }
+      .loss { fill: #191919; font-size: 13px; }
+      .note { fill: #666666; font-size: 12px; }
+    </style>
+  </defs>
+  <rect width="940" height="430" fill="#ffffff"/>
+
+  <!-- row 1: recolouring and the fixed measurement -->
+  <rect class="box" x="20" y="40" width="130" height="54" rx="6"/>
+  <text x="85" y="63" text-anchor="middle">source x</text>
+  <text x="85" y="81" text-anchor="middle" class="note">real, red object</text>
+
+  <rect class="g" x="200" y="40" width="110" height="54" rx="6"/>
+  <text x="255" y="63" text-anchor="middle">G(x, c)</text>
+  <text x="255" y="81" text-anchor="middle" class="note">requested hue c</text>
+
+  <rect class="box" x="360" y="40" width="120" height="54" rx="6"/>
+  <text x="420" y="63" text-anchor="middle">output y</text>
+  <text x="420" y="81" text-anchor="middle" class="note">object in hue c</text>
+
+  <rect class="m" x="530" y="40" width="150" height="54" rx="6"/>
+  <text x="605" y="63" text-anchor="middle">colour meter</text>
+  <text x="605" y="81" text-anchor="middle" class="note">fixed, not trained</text>
+
+  <text x="710" y="62" class="loss">hue loss: measured hue = c</text>
+  <text x="710" y="80" class="note">(the knowledge term)</text>
+
+  <path class="ln" d="M150,67 H198"/>
+  <path class="ln" d="M310,67 H358"/>
+  <path class="ln" d="M480,67 H528"/>
+  <path class="ln" d="M680,67 H704"/>
+
+  <!-- row 2: round trip back to the source hue -->
+  <rect class="box" x="360" y="160" width="120" height="54" rx="6"/>
+  <text x="420" y="183" text-anchor="middle">clip + noise</text>
+  <text x="420" y="201" text-anchor="middle" class="note">sigma = 0.05</text>
+
+  <rect class="g" x="530" y="160" width="150" height="54" rx="6"/>
+  <text x="605" y="183" text-anchor="middle">G(·, red)</text>
+  <text x="605" y="201" text-anchor="middle" class="note">same generator</text>
+
+  <rect class="box" x="730" y="160" width="190" height="54" rx="6"/>
+  <text x="825" y="183" text-anchor="middle">round trip x_back</text>
+  <text x="825" y="201" text-anchor="middle" class="note">red again</text>
+
+  <path class="ln" d="M420,94 V158"/>
+  <path class="ln" d="M480,187 H528"/>
+  <path class="ln" d="M680,187 H728"/>
+  <text x="530" y="240" class="loss">cycle loss: x_back = x</text>
+  <text x="530" y="258" class="note">path loss: G(noisy y, b) = G(x, b), b another hue</text>
+
+  <!-- row 3: the discriminator sees red images only -->
+  <rect class="d" x="360" y="320" width="320" height="64" rx="6"/>
+  <text x="520" y="346" text-anchor="middle">discriminator D</text>
+  <text x="520" y="366" text-anchor="middle" class="note">sees only red-object images</text>
+
+  <path class="ln" d="M85,94 V352 H358"/>
+  <text x="100" y="340" class="note">real: source images</text>
+  <path class="ln" d="M900,214 V352 H682"/>
+  <text x="700" y="340" class="note">fake: x_back</text>
+  <path class="ln" d="M255,94 V290 H420 V318"/>
+  <text x="265" y="282" class="note">fake: G(x, red), identity requests</text>
+
+  <text x="20" y="20" class="note">D never judges an image in another hue, so "red means real" cannot penalise the recolouring.</text>
+</svg>

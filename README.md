@@ -1,17 +1,171 @@
 # condinv-gan
 
-Experiments with an image-to-image conditional GAN whose discriminator is trained to be invariant
-to the requested condition. The first test case is recolouring the object in 3D Shapes images,
-with real training images available only for one object hue. This work is separate from the KE-GAN
-repository.
+A test, on toy images, of a change to how KE-GAN is trained. The generator recolours the object in
+3D Shapes images. Real training images exist only for a red object, the way KE-GAN has measurements
+of the intact plate only, and the requested colour plays the part of the damage condition. Because
+3D Shapes has every object in every colour, the generated images can be checked against real ones,
+which is not possible for damage in KE-GAN.
 
-Status: steps 1 (data) and 2 (condition measurement, change simulators) done. Step 3 (generator,
-baseline without a discriminator) is done: the first two runs gamed the training measurement, the
-third (`v2_pixel_s0`) reaches every hue, see below. Step 4
-(discriminator with GRL) is written and tested; the first GRL run fails, see below. The evaluation
-suite is not written yet.
+<p align="center">
+  <img src="docs/assets/hue_sweep.gif" width="760" alt="Generated and real images for each requested hue">
+</p>
 
-## Data
+## Relation to KE-GAN
+
+[KE-GAN](https://github.com/abbassi95/KE-GAN) (Abbassi et al., Structural Health Monitoring, 2026)
+first trains a GAN on intact-state signals and then adds a condition loss, the squared difference
+between a target condition (PCC or time of flight) and the same quantity computed on the generated
+signal. Its discriminator is trained on intact-state data throughout. When the generator reaches
+the target condition, its output no longer looks like the intact state, so the discriminator calls
+it fake and the adversarial loss pulls back towards the intact state. On this dataset the same
+effect is easy to see: in the `grl` and `score_inv` runs below, the discriminator scored every real
+image of another colour below every real red image (AUC 1.000).
+
+What this repository changes, and tests here:
+
+| | KE-GAN | condinv-gan |
+|---|---|---|
+| generator input | noise and the target condition | a real source sample and the target condition |
+| training | two phases | one phase |
+| condition loss | MSE between target and computed condition | a fixed hue meter, per pixel, on the output clipped to the valid range |
+| discriminator | intact-state data as real, generated target-state data as fake | sees only source-condition samples: real sources, identity outputs, and round trips back to the source |
+| round trip | none | output, clipped and with noise, mapped back to the source condition must match the source |
+
+Training also stops at the checkpoint with the lowest whole-object hue loss, which needs no target
+data (see Results). The condition is still computed by a fixed, non-trainable measurement, as in
+KE-GAN, and no target-condition sample is used in training. The colour simulator in
+`src/condinv/simulator.py` is used for comparison only.
+
+## Method
+
+<p align="center">
+  <img src="docs/assets/pipeline.svg" width="820" alt="Training pipeline">
+</p>
+
+For a request of hue c the generator gives y = G(x, c). Its losses are
+
+- hue loss: every coloured object pixel of the clipped y must have hue c (1 - cos of the hue angle,
+  weighted by chroma, on the object mask eroded by 1 px);
+- chroma loss: the mean object chroma must stay that of the source;
+- change penalty (weight 0.3): L1 between y and x;
+- identity loss on 25% of the batch, where the requested hue is the source hue;
+- range penalty on output values outside [-1, 1];
+- cycle loss: x_back = G(clip(y) + noise, red) must equal x (noise standard deviation 0.05);
+- path loss: G(clip(y) + noise, b) must equal G(x, b) for a second random hue b;
+- adversarial loss (weight 0.1): D compares real red images with x_back, and with y itself for identity
+  requests.
+
+D never sees an image of another hue, so the colour cannot tell real from fake. Its gradient reaches
+y only through the second generator pass. The noise between the two passes stops the generator from
+hiding the source colour in y at low amplitude and reading it back. This model is called L2 below
+(`variant=loop`; L1 and L3 are the ablations in the experiment log). The baseline is the same
+generator trained with only the first five losses.
+
+## Results
+
+Test split (4800 tuples, one random target hue each), with the checkpoint chosen by the stopping
+rule, mean and standard deviation over three seeds. MAE in grey levels (0 to 255); shading is the
+correlation of the log intensity inside the object with that of the real image.
+
+| | object MAE | edge MAE | image MAE | shading |
+|---|---|---|---|---|
+| baseline | 18.5 (0.5) | 28.8 (1.4) | 3.12 (0.06) | 0.59 (0.02) |
+| L2 | 16.6 (0.5) | 23.7 (0.9) | 2.83 (0.05) | 0.63 (0.02) |
+| `hsv` simulator, no learning | 7.2 | 62.3 | 2.90 | 0.97 |
+
+L2 is better than the baseline for every seed on object, edge and image MAE. In shading the ranges
+just touch (L2 0.61 to 0.65, baseline 0.57 to 0.61). The `hsv` simulator replaces the hue of the
+object pixels in HSV, which is exactly how these images differ, and it is much better than both GANs
+inside the object and much worse at its edge. No such simulator exists for damage in a structure;
+the dataset is used here to test the training method, where the right answer is known, not to
+recolour images.
+
+<p align="center">
+  <img src="docs/assets/results.png" width="820" alt="Test-split results per seed">
+</p>
+
+Training both models for longer makes them worse after about 4k iterations: the object's 1 px
+border, which the hue loss does not cover, drifts back to red under the change penalty. Without
+target images, the hue loss on the whole object mask (border included) finds this point. Training
+keeps the checkpoint where it is lowest (`best.pt`) and stops after 5 evaluations without a new
+lowest value.
+
+<p align="center">
+  <img src="docs/assets/selection.png" width="620" alt="Whole-object hue loss and object error during training">
+</p>
+
+Training of L2, seed 0, one frame per epoch (600 iterations), two objects at every requested hue
+above the real images:
+
+<p align="center">
+  <img src="docs/assets/training.gif" width="860" alt="L2 training, one frame per epoch">
+</p>
+
+## What did not work
+
+<p align="center">
+  <img src="docs/assets/failures.png" width="820" alt="Failure cases">
+</p>
+
+- A discriminator that judges the recoloured output directly, with a condition head behind gradient
+  reversal (`grl`) or with a penalty that equalises its mean score per hue (`score_inv`): D kept
+  separating red from not red, and the runs failed or trained like the baseline.
+- No noise between the two generator passes (L3): the generator hid information in its output, and
+  cyan, the hue opposite red, was never learned. Red is a stationary point of the hue loss for a cyan
+  request, and a red output also makes the round trip exact.
+- Hue loss on the full object mask, to stop the red border: the colour then spreads into the pixels
+  around the object. This edge detail was left there, since fixing it would tune the method to a
+  property of these renders.
+- The cycle and path losses without the discriminator (L1) give the same result as the baseline, so
+  the gain comes from the source-only discriminator.
+
+## What carries over to guided waves
+
+- A discriminator trained only on intact-state data penalises any damage signature. Showing it only
+  intact-state samples, including round trips back to the intact state, removed the corresponding
+  conflict here; whether it does so for signals is the next test.
+- The noise between the two generator passes is needed; without it the round trip can be closed by
+  hidden low-amplitude detail.
+- Parts of the signal that the condition does not measure drift back to the source under the change
+  penalty, as the object border did here. For time of flight this would be the parts of the signal
+  outside the scattered wave packet.
+- A target-free stopping rule is needed, and the condition loss computed over everything it can
+  measure is a candidate.
+
+## Installation and use
+
+```
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[dev]"
+.venv/Scripts/python -m pytest
+```
+
+Data (about 270 MB download, 6.1 GB after conversion):
+
+```
+curl -L -o data/raw/3dshapes.h5 https://storage.googleapis.com/3d-shapes/3dshapes.h5
+python scripts/prepare_data.py
+```
+
+Training (`scripts/train.py` takes any `Config` field as key=value), test-split evaluation, and the
+figures:
+
+```
+python scripts/train.py name=base_s0 seed=0 gamma=0.3
+python scripts/train.py name=l2_s0 seed=0 gamma=0.3 variant=loop ckpt_every=600
+python scripts/eval_targets.py --split=test runs/base_s0 runs/l2_s0
+python scripts/make_figures.py sweep runs/l2_s0 runs/base_s0
+```
+
+Each evaluation runs health checks and a run stops after 3 failing evaluations in a row
+(thresholds in `src/condinv/train.py`).
+
+## Experiment log
+
+The rest of this file is the record of every run, in the order they were made. Run names refer to
+folders in `runs/`, which are not part of the repository.
+
+### Data
 
 3D Shapes (Burgess and Kim, 2018, Apache-2.0) has 480000 images of 64 x 64 pixels, one for every
 combination of six factors. The condition is the object hue (10 values, 0.0 to 0.9). The other
@@ -37,7 +191,7 @@ python scripts/plot_data_check.py
 SHA256 of `3dshapes.h5`: `0a0f6ed98baff276a50f3a081a7434d788da63cb135a98189b2a5b5769be1785`.
 The data directory can be moved with the `CONDINV_DATA_DIR` environment variable.
 
-## Condition measurement
+### Condition measurement
 
 The condition is the HSV hue of the object, as defined by the dataset. Two fixed (not trained)
 measurements are in `src/condinv/conditions.py`:
@@ -51,7 +205,7 @@ measurements are in `src/condinv/conditions.py`:
   `measure_hue` but gives a pass fraction below 0.2 here, so the two together detect this way of
   gaming the training conditioner.
 
-## Change simulators
+### Change simulators
 
 `src/condinv/simulator.py` recolours the object of a real image without using any target-hue data.
 `hsv` replaces the hue, `crude` also rescales V to keep the luma of each pixel, and `bleed` is
@@ -69,7 +223,7 @@ The crude error is largest for orange, yellow and cyan (object MAE 64, 85 and 83
 brighter than red in the renders. `hsv` leaves a bright fringe on the antialiased border, because
 border pixels mix object and background colour.
 
-## Baseline without a discriminator (V2)
+### Baseline without a discriminator (V2)
 
 `scripts/train.py name=v2_nod_s0 gamma=0.3`: residual U-Net with FiLM, 50k iterations, batch 64,
 losses `measure_hue` condition loss + L1 identity loss on 25% identity requests + 0.3 x L1 on the
@@ -121,7 +275,7 @@ real images. 76% of object pixel values are outside [-1, 1] before clipping, by 
 at most 68 grey levels: the generator overshoots to reach the clipped values. A discriminator must
 therefore see the clipped output.
 
-## Discriminator with gradient reversal (step 4)
+### Discriminator with gradient reversal (step 4)
 
 `src/condinv/discriminator.py`: residual conv trunk, a realism head, and a condition head behind a
 gradient reversal layer that predicts the measured hue (10 classes) of each fake. Variants in
@@ -153,7 +307,7 @@ hue dependence and made training less stable.
 Training now runs health checks at every evaluation (thresholds in `train.py`, from the baseline
 and real images) and stops after 3 failing evaluations in a row from 5k iterations on.
 
-## Equal realism score per hue (`score_inv`)
+### Equal realism score per hue (`score_inv`)
 
 No condition head. A penalty (weight 10) on the discriminator makes the mean realism score of the
 fakes equal for every measured hue: it is the variance over hues of the per-hue mean score. The run
@@ -168,7 +322,7 @@ penalty did not prevent this because it depends on the scale of the scores: D sh
 about 0.1, where the red/not-red gap costs a penalty of 0.003. With such small logits the generator
 gets almost no adversarial signal and trains like the baseline.
 
-## Metrics against real targets
+### Metrics against real targets
 
 `validate_targets` in `train.py` is now logged at every evaluation of every run, and
 `scripts/eval_targets.py` computes it for a saved run. It uses the 1024 val tuples, each with one
@@ -188,7 +342,7 @@ The baseline rerun with these metrics (`v2_pixel_s0_metrics`, same settings as `
 ends at object MAE 21.5, edge MAE 35.4 and shading 0.56, the same as the first run. Its best values
 are reached at 3k to 4k iterations (object MAE 16.0, shading 0.63) and get worse after that.
 
-## Discriminator that sees only the source hue (`loop`)
+### Discriminator that sees only the source hue (`loop`)
 
 The discriminator is never shown an image of another hue, so the colour cannot tell real from fake.
 For a request of hue c (75% of the batch) the generator output y = G(x, c) is clipped, Gaussian noise
@@ -258,7 +412,7 @@ The shading health check of `loop` first used 0.553, the value of baseline seed 
 seeds 1 and 2 end at 0.51 and 0.52, so the threshold is now 0.51. `l2_loop_s1` was stopped at 14k
 by the old threshold (0.539 at 14k) and resumed from its checkpoint with the new one.
 
-## Decline after the best checkpoint, and checkpoint selection
+### Decline after the best checkpoint, and checkpoint selection
 
 `scripts/decline_analysis.py` splits the error against the real target into three regions for every
 2k snapshot: the interior (object mask eroded by 1 px, where the hue loss is computed), the border
@@ -305,7 +459,7 @@ last state, not the selected one. On the six runs above, any patience from 3 to 
 checkpoint as the minimum over all 20k iterations, and patience 5 would have ended them between 9k and
 12k. `scripts/eval_targets.py` uses `best.pt` when it exists. `patience=0` trains for all `iters`.
 
-### Hue loss on the whole object mask (`hue_mask=full`)
+#### Hue loss on the whole object mask (`hue_mask=full`)
 
 The first try at covering the border: the baseline with the pixel hue loss on the full object mask
 instead of the eroded one (`b_fullmask_s1`, `b_fullmask_s2`). Both runs were stopped at 4k because
@@ -323,7 +477,7 @@ object, and the outer band error is about four times the baseline's. The generat
 object edge to the pixel: with the eroded mask it leaves the edge red, with the full mask it paints
 past it. Shading correlation is higher in both runs; the reason is not known.
 
-## Gradient size per loss term
+### Gradient size per loss term
 
 `scripts/grad_balance.py` computes, for a saved run, the gradient of each weighted generator loss
 term on the first output y (inside the changed region and outside it) and on the generator weights,
@@ -348,10 +502,15 @@ the baseline). The change penalty is small at 20k in both runs (weight gradient 
 it does not by itself explain the decline after 4k; only end-of-run checkpoints were available for
 this. New runs keep a snapshot every 2k iterations (`ckpt_every`).
 
-## Installation
+### Stopping rule in training, and the test split
 
-```
-python -m venv .venv
-.venv/Scripts/python -m pip install -e ".[dev]"
-.venv/Scripts/python -m pytest
-```
+Training with the stopping rule: `sel_base_s0` (baseline, seed 0) stopped at 9k and selected 4k;
+`sel_l2_s0` (L2, seed 0, snapshot every epoch) stopped at 12k and selected 7k. The earlier seed 0
+runs had selected 5k and 6k, so a rerun with the same seed is not identical. Seeds 1 and 2 were not
+retrained: the rule was applied to the evaluations of their 20k runs at the iterations with a
+snapshot (every 2k), which selects 4k and 6k for the baseline and 4k and 8k for L2
+(`runs/sel2k_*`). `scripts/eval_targets.py --split=test` gives the numbers in Results; all records
+are in `outputs/test_eval.json`, and the `hsv` simulator on the same images in
+`outputs/test_eval_hsv.json`. At the same checkpoints the object MAE on the test split is 1.1 to 1.4
+grey levels higher than on the validation images for the baseline and 0.6 to 0.7 higher for L2; the
+edge MAE differs by about 1 in either direction.
