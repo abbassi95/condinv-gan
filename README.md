@@ -39,12 +39,11 @@ KE-GAN, and no target-condition sample is used in training. The colour simulator
 ## Method
 
 <p align="center">
-  <img src="docs/assets/method.gif" width="880" alt="Training workflow, step by step, on one test image">
+  <img src="docs/assets/overview.gif" width="880" alt="The four generator passes for one training image">
 </p>
 
-The animation follows one test image through every step, with the images and numbers of the
-selected L2 checkpoint (`scripts/make_method_gif.py`). A static diagram is in
-[docs/assets/pipeline.svg](docs/assets/pipeline.svg).
+The discriminator only ever compares real red images with red reconstructions (x_back), so it cannot
+use colour as a shortcut for spotting generated images and push the generator back to red.
 
 For a request of hue c the generator gives y = G(x, c). Its losses are
 
@@ -64,6 +63,15 @@ y only through the second generator pass. The noise between the two passes stops
 hiding the source colour in y at low amplitude and reading it back. This model is called L2 below
 (`variant=loop`; L1 and L3 are the ablations in the experiment log). The baseline is the same
 generator trained with only the first five losses.
+
+The images in both animations come from the selected L2 checkpoint, for one test image. A static copy
+of the diagram above is [docs/assets/overview.png](docs/assets/overview.png)
+(`scripts/make_overview_gif.py`). The animation below goes through the same training step in more
+detail, with the value of every loss term (`scripts/make_method_gif.py`).
+
+<p align="center">
+  <img src="docs/assets/method.gif" width="880" alt="Training workflow, step by step, on one test image">
+</p>
 
 ## Results
 
