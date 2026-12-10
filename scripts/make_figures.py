@@ -66,9 +66,24 @@ def fig_to_frame(fig):
 
 
 def save_gif(frames, name, ms):
-    pal = [f.quantize(colors=255, method=Image.Quantize.MEDIANCUT) for f in frames]
-    pal[0].save(OUT / name, save_all=True, append_images=pal[1:], duration=ms, loop=0, optimize=True)
-    print(OUT / name)
+    """One palette for all frames and no dithering, so pixels that are the same in two frames (the real
+    images, labels) stay exactly the same in the GIF. A palette per frame redraws them every frame."""
+    px = np.concatenate([np.asarray(f).reshape(-1, 3) for f in frames])
+    px = px[np.random.default_rng(0).choice(len(px), min(len(px), 400_000), replace=False)]
+    start = Image.fromarray(px[None]).quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+    centres = np.asarray(start.getpalette()[:768], np.float32).reshape(-1, 3)
+    pxf = px.astype(np.float32)
+    for _ in range(10):  # k-means refinement of the median-cut colours
+        lab = np.concatenate([((pxf[a:a + 50000, None] - centres[None]) ** 2).sum(-1).argmin(1)
+                              for a in range(0, len(pxf), 50000)])
+        for c in range(len(centres)):
+            if (lab == c).any():
+                centres[c] = pxf[lab == c].mean(0)
+    pal = Image.new("P", (1, 1))
+    pal.putpalette(centres.round().clip(0, 255).astype(np.uint8).reshape(-1).tolist())
+    q = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
+    q[0].save(OUT / name, save_all=True, append_images=q[1:], duration=ms, loop=0, optimize=True)
+    print(OUT / name, f"{(OUT / name).stat().st_size / 1e6:.1f} MB")
 
 
 def grid_frame(rows, labels, title):
@@ -135,12 +150,11 @@ def training(run, label="L2, seed 0"):
             title += (f"\ntraining stopped here: no lower whole-object hue loss for {m[1]} evaluations; "
                       f"selected checkpoint: iteration {m[-1]}")
         fig.suptitle(title, fontsize=11, x=0.02, ha="left")
-        fig.tight_layout(rect=(0, 0, 1, 0.95 if "\n" not in title else 0.92))
+        # fixed margins: tight_layout depends on the title and would move the images between frames
+        fig.subplots_adjust(left=0.07, right=0.995, bottom=0.01, top=0.83, wspace=0.06, hspace=0.04)
         frames.append(fig_to_frame(fig))
     durations = [600] * (len(frames) - 1) + [3000]
-    pal = [f.quantize(colors=255, method=Image.Quantize.MEDIANCUT) for f in frames]
-    pal[0].save(OUT / "training.gif", save_all=True, append_images=pal[1:], duration=durations, loop=0)
-    print(OUT / "training.gif", len(frames), "frames")
+    save_gif(frames, "training.gif", durations)
 
 
 def selection(run):
