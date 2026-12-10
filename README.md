@@ -39,8 +39,12 @@ KE-GAN, and no target-condition sample is used in training. The colour simulator
 ## Method
 
 <p align="center">
-  <img src="docs/assets/pipeline.svg" width="820" alt="Training pipeline">
+  <img src="docs/assets/method.gif" width="880" alt="Training workflow, step by step, on one test image">
 </p>
+
+The animation follows one test image through every step, with the images and numbers of the
+selected L2 checkpoint (`scripts/make_method_gif.py`). A static diagram is in
+[docs/assets/pipeline.svg](docs/assets/pipeline.svg).
 
 For a request of hue c the generator gives y = G(x, c). Its losses are
 
