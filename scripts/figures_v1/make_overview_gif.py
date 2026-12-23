@@ -1,6 +1,6 @@
-"""Pipeline diagram of the four generator passes: docs/assets/overview.gif and docs/assets/overview.png.
+"""Pipeline diagram of the four generator passes: docs/assets/v1/overview.gif and docs/assets/v1/overview.png.
 
-Usage: python scripts/make_overview_gif.py [runs/sel_l2_s0] [--frames=<folder>]
+Usage: python scripts/figures_v1/make_overview_gif.py [runs/sel_l2_s0] [--frames=<folder>]
 
 The whole diagram is shown in every frame and nothing moves. The animation only darkens the arrows of
 one pass at a time, in the order of generator_losses in train.py, and ends on the two green outputs.
@@ -38,7 +38,7 @@ from condinv.train import Config, noisy_channel
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 FRAMES_DIR = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--frames=")), None)
 RUN = Path(ARGS[0] if ARGS else "runs/sel_l2_s0")
-OUT_GIF, OUT_PNG = Path("docs/assets/overview.gif"), Path("docs/assets/overview.png")
+OUT_GIF, OUT_PNG = Path("docs/assets/v1/overview.gif"), Path("docs/assets/v1/overview.png")
 W, H, DPI = 16, 9, 110  # 1760 x 990 pixels
 
 INK, INK2, BASE = "#191919", "#666666", "#8c8c8c"

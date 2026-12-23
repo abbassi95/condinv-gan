@@ -1,6 +1,6 @@
-"""Inference demo for the top of the README: docs/assets/demo.gif.
+"""Inference demo for the top of the README: docs/assets/v1/demo.gif.
 
-Usage: python scripts/make_demo_gif.py [runs/sel_l2_s0] [--frames=<folder>]
+Usage: python scripts/figures_v1/make_demo_gif.py [runs/sel_l2_s0] [--frames=<folder>]
 
 Fixed layout: red input image -> trained generator -> recoloured output, with the target hue as a
 swatch above the generator. Each example shows another red test image and another target hue, in
@@ -30,7 +30,7 @@ from condinv.models import Generator
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 FRAMES_DIR = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--frames=")), None)
 RUN = Path(ARGS[0] if ARGS else "runs/sel_l2_s0")
-OUT = Path("docs/assets/demo.gif")
+OUT = Path("docs/assets/v1/demo.gif")
 HUES = [7, 1, 4, 9, 2, 5]  # blue first, then six different hues
 HUE_NAMES = ["red", "orange", "yellow", "lime", "green", "cyan", "azure", "blue", "violet", "magenta"]
 SEED = 0
