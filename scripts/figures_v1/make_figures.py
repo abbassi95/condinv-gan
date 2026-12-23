@@ -1,11 +1,11 @@
-"""Figures and GIFs for the README, written to docs/assets/.
+"""Figures and GIFs for the README, written to docs/assets/v1/.
 
 Usage:
-  python scripts/make_figures.py sweep runs/<L2 run> runs/<baseline run>   hue_sweep.gif
-  python scripts/make_figures.py training runs/<run with ckpt_every=600>      training.gif
-  python scripts/make_figures.py selection runs/<run>                         selection.png
-  python scripts/make_figures.py failures                                     failures.png
-  python scripts/make_figures.py results outputs/test_eval.json              results.png
+  python scripts/figures_v1/make_figures.py sweep runs/<L2 run> runs/<baseline run>   hue_sweep.gif
+  python scripts/figures_v1/make_figures.py training runs/<run with ckpt_every=600>      training.gif
+  python scripts/figures_v1/make_figures.py selection runs/<run>                         selection.png
+  python scripts/figures_v1/make_figures.py failures                                     failures.png
+  python scripts/figures_v1/make_figures.py results outputs/test_eval.json              results.png
 
 Images are from the test split. Each checkpoint is the EMA generator of best.pt, else final.pt or
 last.pt, or the file given directly.
@@ -28,7 +28,7 @@ from PIL import Image
 from condinv.data import N_HUES, ShapesData, hue_vector, to_float
 from condinv.models import Generator
 
-OUT = Path("docs/assets")
+OUT = Path("docs/assets/v1")
 OUT.mkdir(parents=True, exist_ok=True)
 INK, INK2, GRID = "#191919", "#666666", "#e5e5e5"
 C_L2, C_BASE = "#257de0", "#f47230"  # categorical slots 1 and 2 of the reference palette

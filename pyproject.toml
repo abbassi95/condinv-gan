@@ -12,6 +12,7 @@ dependencies = ["numpy", "h5py", "matplotlib"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+figures = ["pillow", "typst", "resvg-py", "imageio-ffmpeg", "font-source-sans-pro"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

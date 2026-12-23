@@ -1,6 +1,6 @@
-"""Animated explanation of the training method, written to docs/assets/method.gif.
+"""Animated explanation of the training method, written to docs/assets/v1/method.gif.
 
-Usage: python scripts/make_method_gif.py [runs/sel_l2_s0] [--frames=<folder>]
+Usage: python scripts/figures_v1/make_method_gif.py [runs/sel_l2_s0] [--frames=<folder>]
 --frames also writes every frame as PNG to the given folder, for checking.
 
 One test image (a capsule, blue requested) is followed through every step. All images and numbers
@@ -33,7 +33,7 @@ from condinv.train import Config, noisy_channel
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 FRAMES_DIR = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--frames=")), None)
 RUN = Path(ARGS[0] if ARGS else "runs/sel_l2_s0")
-OUT = Path("docs/assets/method.gif")
+OUT = Path("docs/assets/v1/method.gif")
 W, H, DPI = 16, 9, 110  # 1760 x 990 pixels
 
 # one colour per variable, used for frames, lines and markers (labels always in ink)
